@@ -13,20 +13,23 @@ for each epoch:                          # do the homework set again
 
 Then stop. The fitted weights + bias **are the classifier**: new email in, spam / not spam out.
 
-Files are numbered in learning order. **1a** and **1b** are the same model (two writeups). Next *model* is **2**. **3** is not built yet (train/test split).
+Files are numbered in learning order. **1a** and **1b** are the same model (two writeups). **2** changes the input. **3** is that same model with a fixed holdout. **4** keeps the holdout and drops the weights.
 
 ```
-1a_hand_features.py                # START — model 1 as you built it
+1a_hand_features.py                # model 1 as you built it
 1b_hand_features.py                # same model; longer demo, not a new step
-2_bag_of_words_from_scratch.py     # NEXT — fill in the blanks
+2_bag_of_words_from_scratch.py     # fill in the blanks
 2_bag_of_words.py                  # model 2, finished
-# 3_train_test.py                  # not yet — hold some emails out and score them
+3_train_test.py                    # model 2, with 8 emails to train and 2 held out
+4_knn.py                           # same split; 3 closest homework emails vote
 ```
 
 ```bash
 python3 1a_hand_features.py
 python3 2_bag_of_words_from_scratch.py
 python3 2_bag_of_words.py
+python3 3_train_test.py
+python3 4_knn.py
 ```
 
 ---
@@ -140,7 +143,37 @@ That list of spam words used to be *your* job (`SPAM_WORDS`). Now it's an
 
 With ~70 weights and only 10 emails, training loss drops to ~0.003 — the model
 can essentially **memorize** the training set. Fitting the training data
-perfectly no longer proves it *generalizes*. The fix, and the next step, is a
-**train/test split**: hold some emails out, train on the rest, and measure
-accuracy on the ones the model never saw. Then TF-IDF weighting, then a hidden
-layer.
+perfectly no longer proves it *generalizes*. Model 2 also reprints those same
+10 emails and marks them `OK`. That is regrading the homework. The measurement
+is `3_train_test.py`.
+
+---
+
+# Model 3: hold out an exam — `3_train_test.py`
+
+Same neuron. Same bag-of-words. Same update. **One thing changes: two labeled emails never enter training.**
+
+Shuffle the 10 once with seed `3`, then freeze the membership. Eight are the homework. Two are the exam (one spam, one ham). Every rerun grades that same exam. The vocabulary is built from the eight only, so a word that appears solely in an exam email gets no weight and is ignored.
+
+| | Homework (8) | Exam (2) |
+|------|----------------|----------|
+| Updates weights? | yes | no |
+| What the score means | did the knobs fit the rows they studied? | how those knobs did on held-out emails |
+| On this seed | 8/8, probabilities near 0 or 1 | 2/2, but the spam email is only about 0.55 |
+
+Epochs (`300`) and the learning rate (`0.1`) are copied from model 2 and left alone after the exam is printed. Two rows make `2/2` a coarse grade. The reading that matters is the probability, plus the list of exam words that never received a weight.
+
+---
+
+# Model 4: k-nearest neighbors — `4_knn.py`
+
+Same emails. Same seed `3` holdout. **One thing changes: nothing is trained.**
+
+The 8 homework emails are stored as word counts. An email is labeled by the 3 homework rows that share the most word occurrences with it. Those 3 vote, and the majority label wins. A homework email does not get to vote for itself. Equal overlap keeps the earlier row in the frozen homework list.
+
+| | Homework | Exam |
+|------|----------|------|
+| On this seed | 7/8 | 2/2 |
+| How a call is made | 3 other homework emails vote | 3 homework emails vote |
+
+The miss is the quarterly-report email. It shares `thanks` with a ham email and `the` with a spam email, then a third spam email that shares nothing. Two spam votes win. The held-out spam email is called spam because it shares `free` and `money` with "Free money!!!", and `free` with "WIN a FREE prize".
